@@ -28,8 +28,16 @@ import {
 import progressRoutes from './modules/progress/routes.js';
 import chatRoutes from './modules/chat/routes.js';
 
-export function createApp({ checkDb = () => prisma.$queryRaw`SELECT 1`, extraRoutes = null } = {}) {
+export function createApp({
+  checkDb = () => prisma.$queryRaw`SELECT 1`,
+  requestContextMiddleware = null,
+  extraRoutes = null,
+} = {}) {
   const app = express();
+
+  if (typeof requestContextMiddleware === 'function') {
+    app.use(requestContextMiddleware);
+  }
 
   // Cần trust proxy = 1 khi chạy sau reverse proxy (Render/Railway/Cloudflare) để rate-limit đọc đúng IP client
   app.set('trust proxy', 1);

@@ -1,9 +1,8 @@
-import fs from 'node:fs';
 import { prisma } from '../../config/prisma.js';
 import { AppError } from '../../utils/response.js';
 import { assertCourseReadAccess, assertTeacherOwnsCourse } from '../../utils/courseAccess.js';
 import { buildPaginationMeta, parsePagination } from '../../utils/pagination.js';
-import { removeUploadedFile, resolveSafeUploadPath } from '../../middleware/upload.js';
+import { getDownloadFilePayload, removeUploadedFile } from '../../utils/fileStorage.js';
 
 export async function verifyTeacherCourseOwnership(courseId, teacherId) {
   return assertTeacherOwnsCourse(courseId, teacherId);
@@ -73,12 +72,7 @@ export async function getMaterialDownloadInfo(materialId, user) {
 
   await assertCourseReadAccess(material.courseId, user);
 
-  const filePath = resolveSafeUploadPath('materials', material.storedFileName);
-  if (!fs.existsSync(filePath)) {
-    throw new AppError(404, 'FILE_NOT_FOUND', 'Tệp tài liệu không còn tồn tại trên máy chủ.');
-  }
-
-  return { filePath, fileName: material.fileName };
+  return getDownloadFilePayload('materials', material.storedFileName, material.fileName);
 }
 
 export async function deleteMaterial(materialId, teacherId) {

@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import { AppError, sendError } from '../utils/response.js';
+import { removeUploadedFile } from '../utils/fileStorage.js';
 
 export function notFoundHandler(req, res) {
   return sendError(res, {
@@ -12,6 +13,9 @@ export function notFoundHandler(req, res) {
 export function errorHandler(err, req, res, next) {
   if (req.file?.path) {
     fs.promises.unlink(req.file.path).catch(() => {});
+  }
+  if (req.file?.filename && req._uploadedSubFolder) {
+    removeUploadedFile(req._uploadedSubFolder, req.file.filename).catch(() => {});
   }
 
   if (res.headersSent) {
@@ -73,7 +77,7 @@ export function errorHandler(err, req, res, next) {
   }
 
   if (process.env.NODE_ENV !== 'test') {
-    console.error('[ErrorHandler]', err?.message || err);
+    console.error('[ErrorHandler]', err?.stack || err?.message || err);
   }
 
   return sendError(res, {

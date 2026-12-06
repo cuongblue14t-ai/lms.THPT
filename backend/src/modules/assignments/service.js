@@ -1,9 +1,8 @@
-import fs from 'node:fs';
 import { prisma } from '../../config/prisma.js';
 import { AppError } from '../../utils/response.js';
 import { assertCourseReadAccess, assertTeacherOwnsCourse } from '../../utils/courseAccess.js';
 import { buildPaginationMeta, parsePagination } from '../../utils/pagination.js';
-import { resolveSafeUploadPath, removeUploadedFile } from '../../middleware/upload.js';
+import { getDownloadFilePayload, removeUploadedFile } from '../../utils/fileStorage.js';
 
 export async function listAssignmentsByCourse(courseId, query, user) {
   await assertCourseReadAccess(courseId, user);
@@ -165,12 +164,11 @@ export async function getSubmissionDownloadInfo(submissionId, user) {
     throw new AppError(404, 'FILE_NOT_FOUND', 'Bài nộp này không có tệp đính kèm.');
   }
 
-  const filePath = resolveSafeUploadPath('submissions', submission.storedFileName);
-  if (!fs.existsSync(filePath)) {
-    throw new AppError(404, 'FILE_NOT_FOUND', 'Tệp bài nộp không còn tồn tại trên máy chủ.');
-  }
-
-  return { filePath, fileName: submission.fileName || submission.storedFileName };
+  return getDownloadFilePayload(
+    'submissions',
+    submission.storedFileName,
+    submission.fileName || submission.storedFileName,
+  );
 }
 
 export async function verifyStudentCanSubmit(assignmentId, studentId) {

@@ -5,7 +5,7 @@
 ## Công nghệ sử dụng
 
 - **Frontend:** React 19, Vite 6, React Router DOM, Axios
-- **Backend:** Node.js (ES Modules), Express.js, Prisma ORM, Zod, Multer 2.x, bcrypt, JWT
+- **Backend:** Node.js (ES Modules), Express.js (`httpServerHandler` trên Cloudflare Workers), Prisma ORM (`@prisma/adapter-pg`), Zod, Multer 2.x, Web Crypto PBKDF2, JWT
 - **Database:** PostgreSQL
 - **AI Chatbot:** Tích hợp REST API qua Backend (kiểm soát system prompt, giới hạn ngữ cảnh 10 tin nhắn, rate limit 20 câu hỏi/giờ)
 
@@ -53,4 +53,4 @@ npm test
 
 ## Triển khai Production
 
-Xem hướng dẫn chi tiết theo kiến trúc **Cloudflare Pages (Frontend) + Render/Railway & PostgreSQL Cloud (Backend/DB)** tại [docs/DEPLOYMENT.md](./docs/DEPLOYMENT.md).
+Xem hướng dẫn chi tiết theo kiến trúc **Cloudflare Pages (Frontend) + Cloudflare Workers & Hyperdrive + Supabase (Backend/DB/Storage)** tại [docs/DEPLOYMENT.md](./docs/DEPLOYMENT.md).

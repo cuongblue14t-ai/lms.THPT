@@ -1,3 +1,4 @@
+import { sendDownloadPayload } from '../../utils/fileStorage.js';
 import { sendSuccess } from '../../utils/response.js';
 import { submitAssignmentBodySchema } from './schema.js';
 import * as assignmentsService from './service.js';
@@ -87,11 +88,11 @@ export async function grade(req, res, next) {
 
 export async function downloadSubmission(req, res, next) {
   try {
-    const { filePath, fileName } = await assignmentsService.getSubmissionDownloadInfo(
+    const payload = await assignmentsService.getSubmissionDownloadInfo(
       req.validated.params.id,
       req.user,
     );
-    return res.download(filePath, fileName);
+    return sendDownloadPayload(res, payload);
   } catch (err) {
     return next(err);
   }
@@ -117,6 +118,7 @@ export async function submit(req, res, next) {
       body.content,
       req.file,
     );
+    req._uploadedSubFolder = null;
     return sendSuccess(res, { statusCode: 201, data: submission });
   } catch (err) {
     return next(err);

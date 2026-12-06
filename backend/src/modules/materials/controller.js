@@ -1,3 +1,4 @@
+import { sendDownloadPayload } from '../../utils/fileStorage.js';
 import { sendSuccess } from '../../utils/response.js';
 import { createMaterialBodySchema } from './schema.js';
 import * as materialsService from './service.js';
@@ -36,6 +37,7 @@ export async function upload(req, res, next) {
       body,
       req.file,
     );
+    req._uploadedSubFolder = null;
     return sendSuccess(res, { statusCode: 201, data: material });
   } catch (err) {
     return next(err);
@@ -44,11 +46,11 @@ export async function upload(req, res, next) {
 
 export async function download(req, res, next) {
   try {
-    const { filePath, fileName } = await materialsService.getMaterialDownloadInfo(
+    const payload = await materialsService.getMaterialDownloadInfo(
       req.validated.params.id,
       req.user,
     );
-    return res.download(filePath, fileName);
+    return sendDownloadPayload(res, payload);
   } catch (err) {
     return next(err);
   }

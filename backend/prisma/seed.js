@@ -1,7 +1,7 @@
 import 'dotenv/config';
-import bcrypt from 'bcrypt';
 import { fakerVI as faker } from '@faker-js/faker';
 import { PrismaClient } from '@prisma/client';
+import { hashPassword } from '../src/utils/password.js';
 
 const prisma = new PrismaClient();
 const DEMO_SEED_PASSWORD = process.env.SEED_DEMO_PASSWORD || 'LmsDemo@2026';
@@ -19,7 +19,7 @@ async function seedUsersAndProfiles(passwordHash) {
   const adminId = deterministicUuid('0001', 1);
   await prisma.user.upsert({
     where: { email: 'admin@lms.edu.vn' },
-    update: { fullName: 'Quản trị viên Hệ thống', role: 'ADMIN', isActive: true },
+    update: { fullName: 'Quản trị viên Hệ thống', role: 'ADMIN', isActive: true, passwordHash },
     create: {
       id: adminId,
       email: 'admin@lms.edu.vn',
@@ -40,7 +40,7 @@ async function seedUsersAndProfiles(passwordHash) {
     const fullName = faker.person.fullName();
     await prisma.user.upsert({
       where: { email },
-      update: { role: 'TEACHER', isActive: true },
+      update: { role: 'TEACHER', isActive: true, passwordHash },
       create: {
         id,
         email,
@@ -75,7 +75,7 @@ async function seedUsersAndProfiles(passwordHash) {
     const fullName = faker.person.fullName();
     await prisma.user.upsert({
       where: { email },
-      update: { role: 'STUDENT', isActive: true },
+      update: { role: 'STUDENT', isActive: true, passwordHash },
       create: {
         id,
         email,
@@ -489,7 +489,7 @@ async function printSummaryCounts() {
 }
 
 async function main() {
-  const passwordHash = await bcrypt.hash(DEMO_SEED_PASSWORD, 10);
+  const passwordHash = await hashPassword(DEMO_SEED_PASSWORD);
   const { teacherIds, studentIds } = await seedUsersAndProfiles(passwordHash);
   const { assignments } = await seedClassesAndSubjects(teacherIds, studentIds);
   const courseIds = await seedCoursesAndLearningContent(assignments, studentIds);

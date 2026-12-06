@@ -1,0 +1,40 @@
+{
+  "name": "lms-thpt-api",
+  "main": "src/worker.js",
+  "compatibility_date": "2026-10-26",
+  "compatibility_flags": [
+    "nodejs_compat",
+    "no_handle_cross_request_promise_resolution"
+  ],
+  "placement": {
+    "region": "aws:ap-northeast-1"
+  },
+  "hyperdrive": [
+    {
+      "binding": "HYPERDRIVE",
+      "id": "3112fd7d1bba4692bd63e24e37d3d120"
+    }
+  ],
+  "observability": {
+    "enabled": true,
+    "head_sampling_rate": 1,
+    "logs": {
+      "enabled": true,
+      "invocation_logs": true,
+      "persist": true
+    },
+    "traces": {
+      "enabled": true,
+      "persist": true
+    }
+  },
+  "vars": {
+    "NODE_ENV": "production",
+    "JWT_EXPIRES_IN": "1h",
+    "CORS_ORIGIN": "https://lms-thpt-cuong.pages.dev,http://localhost:5173",
+    "ALLOW_SELF_REGISTER": "true",
+    "OPENAI_MODEL": "gpt-4o-mini",
+    "SUPABASE_URL": "https://xfwzfwdahjacbdaqzmhr.supabase.co",
+    "SUPABASE_STORAGE_BUCKET": "lms-files"
+  }
+}

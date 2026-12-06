@@ -1,13 +1,12 @@
-import crypto from 'node:crypto';
-import fs from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import multer from 'multer';
 import { AppError } from '../utils/response.js';
-
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
-const UPLOADS_ROOT = path.resolve(__dirname, '../../uploads');
+import {
+  ALLOWED_SUBFOLDERS,
+  removeUploadedFile,
+  resolveSafeUploadPath,
+  saveUploadedFile,
+} from '../utils/fileStorage.js';
 
 export const MAX_FILE_SIZE_BYTES = 10 * 1024 * 1024; // 10 MB
 
@@ -26,17 +25,6 @@ export const ALLOWED_MIME_BY_EXT = {
   '.zip': ['application/zip', 'application/x-zip-compressed', 'multipart/x-zip'],
 };
 
-const ALLOWED_SUBFOLDERS = new Set(['materials', 'submissions']);
-
-function getUploadDir(subFolder) {
-  if (!ALLOWED_SUBFOLDERS.has(subFolder)) {
-    throw new Error(`Thư mục upload không hợp lệ: ${subFolder}`);
-  }
-  const targetDir = path.resolve(UPLOADS_ROOT, subFolder);
-  fs.mkdirSync(targetDir, { recursive: true });
-  return targetDir;
-}
-
 export function isAllowedUploadFile(originalname = '', mimetype = '') {
   const ext = path.extname(String(originalname)).toLowerCase();
   const allowedMimes = ALLOWED_MIME_BY_EXT[ext];
@@ -44,16 +32,14 @@ export function isAllowedUploadFile(originalname = '', mimetype = '') {
   return allowedMimes.includes(String(mimetype).toLowerCase());
 }
 
+/**
+ * Tạo middleware upload dùng memoryStorage rồi lưu qua fileStorage (Supabase Storage hoặc đĩa cục bộ),
+ * tránh gọi I/O đồng bộ ở global scope để tương thích Cloudflare Workers.
+ */
 export function createUploadMiddleware(subFolder, { maxFileSize = MAX_FILE_SIZE_BYTES } = {}) {
-  const targetDir = getUploadDir(subFolder);
-
-  const storage = multer.diskStorage({
-    destination: (req, file, cb) => cb(null, targetDir),
-    filename: (req, file, cb) => {
-      const ext = path.extname(path.basename(file.originalname || '')).toLowerCase();
-      cb(null, `${crypto.randomUUID()}${ext}`);
-    },
-  });
+  if (!ALLOWED_SUBFOLDERS.has(subFolder)) {
+    throw new Error(`Thư mục upload không hợp lệ: ${subFolder}`);
+  }
 
   const fileFilter = (req, file, cb) => {
     if (!isAllowedUploadFile(file.originalname, file.mimetype)) {
@@ -68,45 +54,38 @@ export function createUploadMiddleware(subFolder, { maxFileSize = MAX_FILE_SIZE_
     return cb(null, true);
   };
 
-  return multer({
-    storage,
+  const uploader = multer({
+    storage: multer.memoryStorage(),
     fileFilter,
     limits: {
       fileSize: maxFileSize,
       files: 1,
     },
   });
+
+  return {
+    single(fieldName) {
+      const parseSingle = uploader.single(fieldName);
+      return (req, res, next) => {
+        parseSingle(req, res, async (err) => {
+          if (err) return next(err);
+          if (!req.file) return next();
+
+          try {
+            const { storedFileName } = await saveUploadedFile(subFolder, req.file);
+            req.file.filename = storedFileName;
+            req._uploadedSubFolder = subFolder;
+            return next();
+          } catch (saveErr) {
+            return next(saveErr);
+          }
+        });
+      };
+    },
+  };
 }
 
-export function resolveSafeUploadPath(subFolder, storedFileName) {
-  const baseDir = getUploadDir(subFolder);
-  if (!storedFileName || typeof storedFileName !== 'string') {
-    throw new AppError(400, 'INVALID_FILE_PATH', 'Tên tệp không hợp lệ.');
-  }
-
-  const baseName = path.basename(storedFileName);
-  if (baseName !== storedFileName || storedFileName.includes('..')) {
-    throw new AppError(400, 'INVALID_FILE_PATH', 'Đường dẫn tệp không hợp lệ.');
-  }
-
-  const resolved = path.resolve(baseDir, baseName);
-  if (!resolved.startsWith(baseDir + path.sep)) {
-    throw new AppError(400, 'INVALID_FILE_PATH', 'Đường dẫn tệp không hợp lệ.');
-  }
-  return resolved;
-}
-
-export async function removeUploadedFile(subFolder, storedFileName) {
-  if (!storedFileName) return;
-  try {
-    const filePath = resolveSafeUploadPath(subFolder, storedFileName);
-    await fs.promises.unlink(filePath);
-  } catch (err) {
-    if (err?.code !== 'ENOENT') {
-      console.error('[UploadCleanup]', err?.message || err);
-    }
-  }
-}
+export { resolveSafeUploadPath, removeUploadedFile };
 
 export const uploadMaterialFile = createUploadMiddleware('materials');
 export const uploadSubmissionFile = createUploadMiddleware('submissions');

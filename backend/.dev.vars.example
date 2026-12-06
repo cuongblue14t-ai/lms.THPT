@@ -1,0 +1,5 @@
+# Mẫu biến bí mật cho chạy thử local với `wrangler dev` (KHÔNG commit file .dev.vars thật)
+JWT_SECRET="thay-bang-chuoi-bi-mat-toi-thieu-32-ky-tu"
+SUPABASE_SERVICE_ROLE_KEY="thay-bang-service-role-key-tu-supabase-settings-api"
+OPENAI_API_KEY=""
+DATABASE_URL="postgresql://postgres.xfwzfwdahjacbdaqzmhr:password@aws-0-ap-southeast-1.pooler.supabase.com:5432/postgres"

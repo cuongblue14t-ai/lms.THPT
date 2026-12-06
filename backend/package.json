@@ -12,6 +12,9 @@
     "prisma:generate": "prisma generate",
     "prisma:migrate": "prisma migrate dev",
     "prisma:migrate:deploy": "prisma migrate deploy",
+    "cf:types": "wrangler types",
+    "cf:dev": "wrangler dev",
+    "cf:dry-run": "wrangler deploy --dry-run --outdir dist-worker",
     "test": "node --test"
   },
   "prisma": {
@@ -19,19 +22,23 @@
   },
   "dependencies": {
     "@faker-js/faker": "^9.5.0",
-    "@prisma/client": "^6.5.0",
-    "bcrypt": "^5.1.1",
+    "@prisma/adapter-pg": "^6.19.3",
+    "@prisma/client": "^6.19.3",
     "cors": "^2.8.5",
     "dotenv": "^16.4.7",
     "express": "^4.21.2",
     "express-rate-limit": "^7.5.0",
     "helmet": "^8.0.0",
-    "jsonwebtoken": "^9.0.2",
     "multer": "^2.5.0",
+    "pg": "^8.23.1",
     "zod": "^3.24.2"
   },
   "devDependencies": {
-    "prisma": "^6.5.0",
+    "jsonwebtoken": "^9.0.2",
+    "prisma": "^6.19.3",
     "supertest": "^7.0.0"
+  },
+  "overrides": {
+    "iconv-lite": "^0.6.3"
   }
 }
