@@ -1,0 +1,368 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN
+  TEACHER
+  STUDENT
+}
+
+enum QuizOption {
+  A
+  B
+  C
+  D
+}
+
+enum AttemptStatus {
+  IN_PROGRESS
+  SUBMITTED
+}
+
+enum ChatRole {
+  USER
+  ASSISTANT
+  SYSTEM
+}
+
+enum MessageStatus {
+  COMPLETED
+  FAILED
+}
+
+model User {
+  id           String   @id @default(uuid()) @db.Uuid
+  email        String   @unique @db.VarChar(255)
+  passwordHash String   @db.VarChar(255)
+  fullName     String   @db.VarChar(150)
+  role         Role
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  studentProfile      StudentProfile?
+  teacherProfile      TeacherProfile?
+  classEnrollments    ClassStudent[]
+  teachingAssignments TeachingAssignment[]
+  coursesTaught       Course[]             @relation("CourseTeacher")
+  uploadedMaterials   Material[]           @relation("MaterialUploader")
+  submissions         Submission[]         @relation("StudentSubmissions")
+  gradedSubmissions   Submission[]         @relation("GradedSubmissions")
+  quizAttempts        QuizAttempt[]
+  chatSessions        ChatSession[]
+
+  @@index([role, isActive])
+  @@index([fullName])
+  @@map("Users")
+}
+
+model StudentProfile {
+  id          String    @id @default(uuid()) @db.Uuid
+  userId      String    @unique @db.Uuid
+  studentCode String    @unique @db.VarChar(50)
+  dateOfBirth DateTime? @db.Date
+  gender      String?   @db.VarChar(20)
+  phone       String?   @db.VarChar(20)
+  address     String?   @db.Text
+  parentPhone String?   @db.VarChar(20)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("StudentProfiles")
+}
+
+model TeacherProfile {
+  id             String   @id @default(uuid()) @db.Uuid
+  userId         String   @unique @db.Uuid
+  teacherCode    String   @unique @db.VarChar(50)
+  specialization String?  @db.VarChar(150)
+  degree         String?  @db.VarChar(100)
+  phone          String?  @db.VarChar(20)
+  bio            String?  @db.Text
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("TeacherProfiles")
+}
+
+model Class {
+  id           String   @id @default(uuid()) @db.Uuid
+  name         String   @db.VarChar(100)
+  grade        Int
+  academicYear String   @db.VarChar(20)
+  description  String?  @db.Text
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  students            ClassStudent[]
+  teachingAssignments TeachingAssignment[]
+  courses             Course[]
+
+  @@unique([name, academicYear])
+  @@index([academicYear, grade])
+  @@map("Classes")
+}
+
+model ClassStudent {
+  id         String   @id @default(uuid()) @db.Uuid
+  classId    String   @db.Uuid
+  studentId  String   @db.Uuid
+  enrolledAt DateTime @default(now())
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  class   Class @relation(fields: [classId], references: [id], onDelete: Cascade)
+  student User  @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@unique([classId, studentId])
+  @@index([studentId])
+  @@index([classId])
+  @@map("ClassStudents")
+}
+
+model Subject {
+  id          String   @id @default(uuid()) @db.Uuid
+  code        String   @unique @db.VarChar(30)
+  name        String   @db.VarChar(150)
+  description String?  @db.Text
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  teachingAssignments TeachingAssignment[]
+  courses             Course[]
+
+  @@index([name])
+  @@map("Subjects")
+}
+
+model TeachingAssignment {
+  id           String   @id @default(uuid()) @db.Uuid
+  teacherId    String   @db.Uuid
+  classId      String   @db.Uuid
+  subjectId    String   @db.Uuid
+  academicYear String   @db.VarChar(20)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  teacher User    @relation(fields: [teacherId], references: [id], onDelete: Restrict)
+  class   Class   @relation(fields: [classId], references: [id], onDelete: Cascade)
+  subject Subject @relation(fields: [subjectId], references: [id], onDelete: Restrict)
+
+  @@unique([classId, subjectId, academicYear])
+  @@index([teacherId])
+  @@index([classId])
+  @@map("TeachingAssignments")
+}
+
+model Course {
+  id          String   @id @default(uuid()) @db.Uuid
+  title       String   @db.VarChar(200)
+  description String?  @db.Text
+  classId     String   @db.Uuid
+  subjectId   String   @db.Uuid
+  teacherId   String   @db.Uuid
+  isPublished Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  class        Class         @relation(fields: [classId], references: [id], onDelete: Restrict)
+  subject      Subject       @relation(fields: [subjectId], references: [id], onDelete: Restrict)
+  teacher      User          @relation("CourseTeacher", fields: [teacherId], references: [id], onDelete: Restrict)
+  lessons      Lesson[]
+  materials    Material[]
+  assignments  Assignment[]
+  quizzes      Quiz[]
+  chatSessions ChatSession[]
+
+  @@index([classId])
+  @@index([teacherId])
+  @@index([subjectId])
+  @@map("Courses")
+}
+
+model Lesson {
+  id         String   @id @default(uuid()) @db.Uuid
+  courseId   String   @db.Uuid
+  title      String   @db.VarChar(200)
+  content    String   @db.Text
+  videoUrl   String?  @db.VarChar(500)
+  orderIndex Int      @default(1)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  course    Course     @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  materials Material[]
+
+  @@index([courseId, orderIndex])
+  @@map("Lessons")
+}
+
+model Material {
+  id             String   @id @default(uuid()) @db.Uuid
+  courseId       String   @db.Uuid
+  lessonId       String?  @db.Uuid
+  uploadedById   String   @db.Uuid
+  title          String   @db.VarChar(200)
+  fileName       String   @db.VarChar(255)
+  storedFileName String   @unique @db.VarChar(255)
+  mimeType       String   @db.VarChar(120)
+  fileSize       Int
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  course     Course  @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  lesson     Lesson? @relation(fields: [lessonId], references: [id], onDelete: SetNull)
+  uploadedBy User    @relation("MaterialUploader", fields: [uploadedById], references: [id], onDelete: Restrict)
+
+  @@index([courseId])
+  @@index([lessonId])
+  @@map("Materials")
+}
+
+model Assignment {
+  id          String   @id @default(uuid()) @db.Uuid
+  courseId    String   @db.Uuid
+  title       String   @db.VarChar(200)
+  description String   @db.Text
+  dueDate     DateTime
+  maxScore    Decimal  @default(10.00) @db.Decimal(5, 2)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  course      Course       @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  submissions Submission[]
+
+  @@index([courseId, dueDate])
+  @@map("Assignments")
+}
+
+model Submission {
+  id             String    @id @default(uuid()) @db.Uuid
+  assignmentId   String    @db.Uuid
+  studentId      String    @db.Uuid
+  content        String?   @db.Text
+  fileName       String?   @db.VarChar(255)
+  storedFileName String?   @unique @db.VarChar(255)
+  mimeType       String?   @db.VarChar(120)
+  fileSize       Int?
+  score          Decimal?  @db.Decimal(5, 2)
+  feedback       String?   @db.Text
+  submittedAt    DateTime  @default(now())
+  gradedAt       DateTime?
+  gradedById     String?   @db.Uuid
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  assignment Assignment @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+  student    User       @relation("StudentSubmissions", fields: [studentId], references: [id], onDelete: Restrict)
+  gradedBy   User?      @relation("GradedSubmissions", fields: [gradedById], references: [id], onDelete: SetNull)
+
+  @@unique([assignmentId, studentId])
+  @@index([studentId])
+  @@index([assignmentId])
+  @@map("Submissions")
+}
+
+model Quiz {
+  id              String    @id @default(uuid()) @db.Uuid
+  courseId        String    @db.Uuid
+  title           String    @db.VarChar(200)
+  description     String?   @db.Text
+  durationMinutes Int
+  startTime       DateTime?
+  endTime         DateTime?
+  maxScore        Decimal   @default(10.00) @db.Decimal(5, 2)
+  isPublished     Boolean   @default(false)
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  course    Course        @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  questions Question[]
+  attempts  QuizAttempt[]
+
+  @@index([courseId])
+  @@map("Quizzes")
+}
+
+model Question {
+  id            String     @id @default(uuid()) @db.Uuid
+  quizId        String     @db.Uuid
+  content       String     @db.Text
+  optionA       String     @db.Text
+  optionB       String     @db.Text
+  optionC       String     @db.Text
+  optionD       String     @db.Text
+  correctOption QuizOption
+  orderIndex    Int        @default(1)
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
+
+  quiz Quiz @relation(fields: [quizId], references: [id], onDelete: Cascade)
+
+  @@index([quizId, orderIndex])
+  @@map("Questions")
+}
+
+model QuizAttempt {
+  id             String        @id @default(uuid()) @db.Uuid
+  quizId         String        @db.Uuid
+  studentId      String        @db.Uuid
+  startedAt      DateTime      @default(now())
+  submittedAt    DateTime?
+  answers        Json?
+  correctCount   Int           @default(0)
+  totalQuestions Int           @default(0)
+  score          Decimal?      @db.Decimal(5, 2)
+  status         AttemptStatus @default(IN_PROGRESS)
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+
+  quiz    Quiz @relation(fields: [quizId], references: [id], onDelete: Cascade)
+  student User @relation(fields: [studentId], references: [id], onDelete: Restrict)
+
+  @@index([quizId, studentId])
+  @@index([studentId])
+  @@map("QuizAttempts")
+}
+
+model ChatSession {
+  id        String   @id @default(uuid()) @db.Uuid
+  studentId String   @db.Uuid
+  courseId  String?  @db.Uuid
+  title     String   @default("Phiên trò chuyện mới") @db.VarChar(200)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  student  User          @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  course   Course?       @relation(fields: [courseId], references: [id], onDelete: SetNull)
+  messages ChatMessage[]
+
+  @@index([studentId, updatedAt])
+  @@map("ChatSessions")
+}
+
+model ChatMessage {
+  id         String        @id @default(uuid()) @db.Uuid
+  sessionId  String        @db.Uuid
+  role       ChatRole
+  content    String        @db.Text
+  status     MessageStatus @default(COMPLETED)
+  tokenCount Int?
+  createdAt  DateTime      @default(now())
+  updatedAt  DateTime      @updatedAt
+
+  session ChatSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@index([sessionId, createdAt])
+  @@map("ChatMessages")
+}
