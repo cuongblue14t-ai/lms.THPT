@@ -69,6 +69,12 @@ assignmentRouter.post(
   uploadSubmissionFile.single('file'),
   assignmentsController.submit,
 );
+assignmentRouter.delete(
+  '/:id/my-submission/file',
+  authorize('STUDENT'),
+  validate(assignmentIdSchema),
+  assignmentsController.removeMySubmissionFile,
+);
 
 export const submissionRouter = Router();
 submissionRouter.use(authenticate);

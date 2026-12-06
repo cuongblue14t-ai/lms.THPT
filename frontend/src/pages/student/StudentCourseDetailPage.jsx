@@ -1,7 +1,11 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { extractErrorMessage } from '../../api/axiosClient';
-import { getMySubmissionApi, submitAssignmentApi } from '../../api/studentApi';
+import {
+  getMySubmissionApi,
+  removeMySubmissionFileApi,
+  submitAssignmentApi,
+} from '../../api/studentApi';
 import {
   downloadMaterialApi,
   downloadSubmissionApi,
@@ -56,6 +60,9 @@ export default function StudentCourseDetailPage() {
   const [subContent, setSubContent] = useState('');
   const [subFile, setSubFile] = useState(null);
   const [submitting, setSubmitting] = useState(false);
+  const [removingFile, setRemovingFile] = useState(false);
+  const fileInputRef = useRef(null);
+  const submissionBoxRef = useRef(null);
 
   const [quizzes, setQuizzes] = useState([]);
   const [quizMeta, setQuizMeta] = useState(null);
@@ -151,9 +158,41 @@ export default function StudentCourseDetailPage() {
     loadQuizzes();
   }, [loadQuizzes]);
 
+  function handleClearSelectedFile() {
+    setSubFile(null);
+    if (fileInputRef.current) {
+      fileInputRef.current.value = '';
+    }
+  }
+
+  function handleSelectFile(e) {
+    const picked = e.target.files?.[0] || null;
+    if (!picked) {
+      setSubFile(null);
+      return;
+    }
+    const lower = picked.name.toLowerCase();
+    if (!ALLOWED_EXTENSIONS.some((ext) => lower.endsWith(ext))) {
+      showError('Định dạng tệp không hợp lệ. Chỉ chấp nhận PDF, Office, TXT, ảnh hoặc ZIP.');
+      e.target.value = '';
+      setSubFile(null);
+      return;
+    }
+    if (picked.size > MAX_UPLOAD_BYTES) {
+      showError('Dung lượng tệp tối đa là 10 MB.');
+      e.target.value = '';
+      setSubFile(null);
+      return;
+    }
+    setSubFile(picked);
+  }
+
   async function openSubmissionBox(assignment) {
     setSelectedAssignment(assignment);
-    setSubFile(null);
+    handleClearSelectedFile();
+    requestAnimationFrame(() => {
+      submissionBoxRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    });
     try {
       const existing = await getMySubmissionApi(assignment.id);
       setMySubmission(existing);
@@ -165,7 +204,8 @@ export default function StudentCourseDetailPage() {
 
   async function handleSubmitAssignment(e) {
     e.preventDefault();
-    if (!subContent.trim() && !subFile) {
+    const hasExistingFile = Boolean(mySubmission?.storedFileName);
+    if (!subContent.trim() && !subFile && !hasExistingFile) {
       showError('Vui lòng nhập nội dung bài làm hoặc chọn tệp đính kèm.');
       return;
     }
@@ -184,15 +224,36 @@ export default function StudentCourseDetailPage() {
     setSubmitting(true);
     try {
       const fd = new FormData();
-      if (subContent.trim()) fd.append('content', subContent.trim());
+      fd.append('content', subContent.trim());
       if (subFile) fd.append('file', subFile);
       const saved = await submitAssignmentApi(selectedAssignment.id, fd);
       setMySubmission(saved);
+      setSubContent(saved?.content || '');
+      handleClearSelectedFile();
       showSuccess('Nộp bài tập thành công.');
+      loadAssignments();
     } catch (err) {
       showError(extractErrorMessage(err, 'Không thể nộp bài tập.'));
     } finally {
       setSubmitting(false);
+    }
+  }
+
+  async function handleRemoveSubmittedFile() {
+    if (!selectedAssignment || !mySubmission?.storedFileName) return;
+    if (!window.confirm(`Bạn có chắc muốn gỡ tệp "${mySubmission.fileName}" khỏi bài nộp?`)) {
+      return;
+    }
+    setRemovingFile(true);
+    try {
+      const updated = await removeMySubmissionFileApi(selectedAssignment.id);
+      setMySubmission(updated);
+      showSuccess('Đã gỡ tệp đính kèm khỏi bài nộp.');
+      loadAssignments();
+    } catch (err) {
+      showError(extractErrorMessage(err, 'Không thể gỡ tệp đính kèm.'));
+    } finally {
+      setRemovingFile(false);
     }
   }
 
@@ -378,7 +439,7 @@ export default function StudentCourseDetailPage() {
           </section>
 
           {selectedAssignment && (
-            <section className="card">
+            <section ref={submissionBoxRef} className="card card-accent-blue">
               <div className="page-header">
                 <h2>{selectedAssignment.title}</h2>
                 <button
@@ -409,17 +470,38 @@ export default function StudentCourseDetailPage() {
                   </p>
                   {mySubmission.feedback && <p>Nhận xét của giáo viên: {mySubmission.feedback}</p>}
                   {mySubmission.storedFileName && (
-                    <button
-                      type="button"
-                      className="btn-outline"
-                      onClick={() =>
-                        downloadSubmissionApi(mySubmission.id, mySubmission.fileName).catch((err) =>
-                          showError(extractErrorMessage(err, 'Không thể tải tệp bài nộp.')),
-                        )
-                      }
-                    >
-                      Tải lại tệp đã nộp ({mySubmission.fileName})
-                    </button>
+                    <div className="file-selected-chip">
+                      <div className="file-selected-meta">
+                        <strong>Tệp đã nộp: {mySubmission.fileName}</strong>
+                        {mySubmission.fileSize ? (
+                          <span> · {Math.max(1, Math.round(mySubmission.fileSize / 1024))} KB</span>
+                        ) : null}
+                      </div>
+                      <div className="table-actions">
+                        <button
+                          type="button"
+                          className="btn-outline"
+                          onClick={() =>
+                            downloadSubmissionApi(mySubmission.id, mySubmission.fileName).catch((err) =>
+                              showError(extractErrorMessage(err, 'Không thể tải tệp bài nộp.')),
+                            )
+                          }
+                        >
+                          Tải lại tệp
+                        </button>
+                        {!isOverdue &&
+                          (mySubmission.score === null || mySubmission.score === undefined) && (
+                            <button
+                              type="button"
+                              className="btn-danger-outline"
+                              disabled={removingFile}
+                              onClick={handleRemoveSubmittedFile}
+                            >
+                              {removingFile ? 'Đang gỡ...' : 'Gỡ tệp đã nộp'}
+                            </button>
+                          )}
+                      </div>
+                    </div>
                   )}
                 </div>
               )}
@@ -441,11 +523,27 @@ export default function StudentCourseDetailPage() {
                   <div className="form-group">
                     <label htmlFor="sub-file">Tệp đính kèm (tùy chọn, tối đa 10 MB)</label>
                     <input
+                      ref={fileInputRef}
                       id="sub-file"
                       type="file"
                       accept={ALLOWED_EXTENSIONS.join(',')}
-                      onChange={(e) => setSubFile(e.target.files?.[0] || null)}
+                      onChange={handleSelectFile}
                     />
+                    {subFile && (
+                      <div className="file-selected-chip" style={{ marginTop: 10 }}>
+                        <div className="file-selected-meta">
+                          <strong>{subFile.name}</strong>
+                          <span> · {Math.max(1, Math.round(subFile.size / 1024))} KB</span>
+                        </div>
+                        <button
+                          type="button"
+                          className="btn-danger-outline"
+                          onClick={handleClearSelectedFile}
+                        >
+                          Gỡ tệp
+                        </button>
+                      </div>
+                    )}
                   </div>
                   <button type="submit" className="btn-primary" disabled={submitting}>
                     {submitting ? 'Đang nộp bài...' : mySubmission ? 'Cập nhật bài nộp' : 'Nộp bài'}

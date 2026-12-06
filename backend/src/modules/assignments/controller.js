@@ -109,7 +109,7 @@ export async function checkCanSubmit(req, res, next) {
 export async function submit(req, res, next) {
   try {
     const body = await submitAssignmentBodySchema.parseAsync({
-      content: req.body?.content || undefined,
+      content: req.body?.content !== undefined ? req.body.content : undefined,
     });
     const submission = await assignmentsService.submitAssignment(
       req.validated.params.id,
@@ -127,6 +127,18 @@ export async function getMySubmission(req, res, next) {
   try {
     const item = await assignmentsService.getMySubmission(req.validated.params.id, req.user);
     return sendSuccess(res, { data: item });
+  } catch (err) {
+    return next(err);
+  }
+}
+
+export async function removeMySubmissionFile(req, res, next) {
+  try {
+    const updated = await assignmentsService.removeSubmissionFile(
+      req.validated.params.id,
+      req.user.id,
+    );
+    return sendSuccess(res, { data: updated });
   } catch (err) {
     return next(err);
   }

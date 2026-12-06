@@ -206,17 +206,19 @@ export async function verifyStudentCanSubmit(assignmentId, studentId) {
 export async function submitAssignment(assignmentId, studentId, content, file) {
   await verifyStudentCanSubmit(assignmentId, studentId);
 
-  const trimmedContent = content?.trim() || null;
-  if (!trimmedContent && !file) {
-    throw new AppError(400, 'SUBMISSION_EMPTY', 'Vui lòng nhập nội dung bài làm hoặc đính kèm tệp.');
-  }
-
   const existing = await prisma.submission.findUnique({
     where: { assignmentId_studentId: { assignmentId, studentId } },
   });
 
+  const nextContent =
+    content !== undefined ? content.trim() || null : existing?.content || null;
+  const hasFile = Boolean(file || existing?.storedFileName);
+  if (!nextContent && !hasFile) {
+    throw new AppError(400, 'SUBMISSION_EMPTY', 'Vui lòng nhập nội dung bài làm hoặc đính kèm tệp.');
+  }
+
   const data = {
-    content: trimmedContent ?? existing?.content ?? null,
+    content: nextContent,
     submittedAt: new Date(),
   };
 
@@ -231,6 +233,9 @@ export async function submitAssignment(assignmentId, studentId, content, file) {
     where: { assignmentId_studentId: { assignmentId, studentId } },
     create: { assignmentId, studentId, ...data },
     update: data,
+    include: {
+      gradedBy: { select: { id: true, fullName: true } },
+    },
   });
 
   if (file && existing?.storedFileName && existing.storedFileName !== file.filename) {
@@ -248,4 +253,45 @@ export async function getMySubmission(assignmentId, user) {
       gradedBy: { select: { id: true, fullName: true } },
     },
   });
+}
+
+export async function removeSubmissionFile(assignmentId, studentId) {
+  await verifyStudentCanSubmit(assignmentId, studentId);
+
+  const existing = await prisma.submission.findUnique({
+    where: { assignmentId_studentId: { assignmentId, studentId } },
+    include: {
+      gradedBy: { select: { id: true, fullName: true } },
+    },
+  });
+  if (!existing || !existing.storedFileName) {
+    throw new AppError(404, 'FILE_NOT_FOUND', 'Bài nộp hiện chưa có tệp đính kèm.');
+  }
+  if (existing.score !== null && existing.score !== undefined) {
+    throw new AppError(400, 'SUBMISSION_ALREADY_GRADED', 'Bài nộp đã được chấm điểm, không thể gỡ tệp.');
+  }
+
+  const oldStoredFileName = existing.storedFileName;
+  const hasContent = Boolean(existing.content?.trim());
+
+  let result = null;
+  if (hasContent) {
+    result = await prisma.submission.update({
+      where: { id: existing.id },
+      data: {
+        fileName: null,
+        storedFileName: null,
+        mimeType: null,
+        fileSize: null,
+      },
+      include: {
+        gradedBy: { select: { id: true, fullName: true } },
+      },
+    });
+  } else {
+    await prisma.submission.delete({ where: { id: existing.id } });
+  }
+
+  await removeUploadedFile('submissions', oldStoredFileName);
+  return result;
 }

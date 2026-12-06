@@ -167,6 +167,7 @@
 | `PATCH` | `/api/v1/assignments/:id` | `TEACHER` (sở hữu) | `title?`, `description?`, `dueDate?`, `maxScore?` | `200`: Cập nhật bài tập. |
 | `DELETE` | `/api/v1/assignments/:id` | `TEACHER` (sở hữu) | Param: `id` | `200`: Xóa bài tập. |
 | `POST` | `/api/v1/assignments/:id/submissions` | `STUDENT` (thuộc lớp) | `content?` hoặc `file` (`multipart/form-data`) | `201`/`200`: Nộp hoặc cập nhật bài nộp của chính học sinh trước `dueDate`. Quá hạn → `400`. |
+| `DELETE` | `/api/v1/assignments/:id/my-submission/file` | `STUDENT` (chính chủ) | Param: `id` | `200`: Gỡ tệp đính kèm khỏi bài nộp trước hạn khi chưa chấm điểm (xóa tệp vật lý; xóa bài nộp nếu không còn nội dung text). |
 | `GET` | `/api/v1/assignments/:id/my-submission` | `STUDENT` (thuộc lớp) | Param: `id` | `200`: Xem bài nộp, điểm và nhận xét của chính mình. |
 | `GET` | `/api/v1/assignments/:id/submissions` | `TEACHER` (sở hữu) | Query: `page`, `limit` | `200`: Xem danh sách bài nộp của học sinh trong bài tập có phân trang. `STUDENT` gọi → `403`. |
 | `GET` | `/api/v1/submissions/:id/download` | `TEACHER` (sở hữu), `STUDENT` (chính chủ) | Param: `id` | `200`: Tải tệp bài nộp (nếu có). Học sinh khác tải → `403`. |

@@ -17,8 +17,13 @@ export async function getMySubmissionApi(assignmentId) {
 
 export async function submitAssignmentApi(assignmentId, formData) {
   const res = await axiosClient.post(`/api/v1/assignments/${assignmentId}/submissions`, formData, {
-    headers: { 'Content-Type': 'multipart/form-data' },
+    headers: { 'Content-Type': undefined },
   });
+  return res.data.data;
+}
+
+export async function removeMySubmissionFileApi(assignmentId) {
+  const res = await axiosClient.delete(`/api/v1/assignments/${assignmentId}/my-submission/file`);
   return res.data.data;
 }
 

@@ -175,6 +175,44 @@ describe('Student, Quizzes & Progress Modules API', () => {
       .get(`/api/v1/submissions/${s1SubmissionId}/download`)
       .set('Authorization', `Bearer ${s1Token}`);
     assert.equal(s1DownloadOwn.status, 200);
+
+    const teacherRemoveForbidden = await request(app)
+      .delete(`/api/v1/assignments/${assignmentOpen.id}/my-submission/file`)
+      .set('Authorization', `Bearer ${tToken}`);
+    assert.equal(teacherRemoveForbidden.status, 403);
+
+    const removeSubmittedFile = await request(app)
+      .delete(`/api/v1/assignments/${assignmentOpen.id}/my-submission/file`)
+      .set('Authorization', `Bearer ${s1Token}`);
+    assert.equal(removeSubmittedFile.status, 200);
+    assert.equal(removeSubmittedFile.body.data.storedFileName, null);
+    assert.equal(removeSubmittedFile.body.data.content, 'Bài làm của học sinh 1');
+    assert.equal(fs.existsSync(resolveSafeUploadPath('submissions', s1StoredFile)), false);
+    s1StoredFile = null;
+
+    const removeMissingFile = await request(app)
+      .delete(`/api/v1/assignments/${assignmentOpen.id}/my-submission/file`)
+      .set('Authorization', `Bearer ${s1Token}`);
+    assert.equal(removeMissingFile.status, 404);
+
+    // Nộp lại chỉ có file (không có text) rồi gỡ file -> xóa luôn bản ghi rỗng
+    const s2FileOnly = await request(app)
+      .post(`/api/v1/assignments/${assignmentOpen.id}/submissions`)
+      .set('Authorization', `Bearer ${s2Token}`)
+      .attach('file', Buffer.from('%PDF-1.4 student2 file only'), {
+        filename: 's2-work.pdf',
+        contentType: 'application/pdf',
+      });
+    assert.equal(s2FileOnly.status, 201);
+    const s2Stored = s2FileOnly.body.data.storedFileName;
+    assert.equal(fs.existsSync(resolveSafeUploadPath('submissions', s2Stored)), true);
+
+    const s2RemoveFile = await request(app)
+      .delete(`/api/v1/assignments/${assignmentOpen.id}/my-submission/file`)
+      .set('Authorization', `Bearer ${s2Token}`);
+    assert.equal(s2RemoveFile.status, 200);
+    assert.equal(s2RemoveFile.body.data, null);
+    assert.equal(fs.existsSync(resolveSafeUploadPath('submissions', s2Stored)), false);
   });
 
   test('Quizzes: Teacher tạo đề & câu hỏi, Student làm bài không lộ đáp án đúng, tự chấm và chặn quá giờ', async () => {
