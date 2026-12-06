@@ -86,3 +86,27 @@ wrangler pages deploy dist --project-name=lms-thpt-cuong --branch=main
 1. Mở `https://<ten-service-backend>.onrender.com/api/health` → kiểm tra trả `200`, `"database": "connected"`.
 2. Đảm bảo `CORS_ORIGIN` trên Backend khớp đúng URL `https://<project>.pages.dev` (có `https://`, không dư dấu `/` cuối).
 3. Mở trang Cloudflare Pages trên trình duyệt → kiểm tra đăng nhập Admin, Teacher, Student, tải lại trang con (`/admin/users`), tạo đề trắc nghiệm và trò chuyện AI Chatbot.
+
+---
+
+## 5. Phương án thay thế miễn phí 100% không cần thẻ: Cloudflare Tunnel (`cloudflared`)
+
+Khi chưa deploy Backend lên Render/Railway, bạn có thể giữ Backend chạy trên máy (`http://localhost:5000`) và mở HTTPS Tunnel công khai miễn phí sang Cloudflare Pages:
+
+1. Cài `cloudflared` (đã có sẵn qua `winget install Cloudflare.cloudflared`).
+2. Trong `backend/.env`, đảm bảo `CORS_ORIGIN` bao gồm URL Cloudflare Pages (cách nhau bằng dấu phẩy):
+   ```env
+   CORS_ORIGIN="http://localhost:5173,https://lms-thpt-cuong.pages.dev"
+   ```
+3. Khởi động Backend (`cd backend && npm run start`) và mở Quick Tunnel:
+   ```powershell
+   & "C:\Program Files (x86)\cloudflared\cloudflared.exe" tunnel --url http://localhost:5000 --no-autoupdate
+   ```
+4. Lấy URL dạng `https://<random>.trycloudflare.com` mà `cloudflared` vừa cấp, build lại Frontend trỏ vào URL đó và đẩy lên Cloudflare Pages:
+   ```powershell
+   cd frontend
+   $env:VITE_API_URL = "https://<random>.trycloudflare.com"
+   npm run build
+   wrangler pages deploy dist --project-name=lms-thpt-cuong --branch=main
+   ```
+5. **Lưu ý:** Quick Tunnel miễn phí (`trycloudflare.com`) sẽ đổi sang URL ngẫu nhiên mới mỗi lần tắt/mở lại `cloudflared` hoặc khởi động lại máy, nên mỗi lần khởi động lại cần lặp lại Bước 3–4 và giữ cửa sổ Backend + `cloudflared` đang chạy trong lúc demo.
